@@ -15,7 +15,14 @@ import { eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
 import { getDb } from '@/db';
-import { actorToken, currentCredential, fromBrowser, userAgent } from '@/session';
+import {
+  actorToken,
+  currentCredential,
+  fromBrowser,
+  presentedCredential,
+  presentedSignedOut,
+  userAgent,
+} from '@/session';
 import { startSession } from '@/sessions';
 import { GUEST_SESSION_LIMIT, withinLimit } from '@/ratelimit';
 
@@ -99,6 +106,28 @@ export async function POST(request: Request) {
     return NextResponse.json({
       actorToken: actorToken(existing.actorId, sessionId),
     });
+  }
+
+  /*
+   * A token was sent and resolved to nobody. Never answered with a new guest.
+   *
+   * The app presents its token here on every launch and keeps whatever comes
+   * back. This used to fall through to minting, so a database that did not
+   * answer that one lookup handed a signed-in phone a fresh guest identity,
+   * which it saved over the account's: the screens still drew the person's
+   * rolls, and every upload was refused `sign_in_required` until they signed
+   * in again. A suspended person whose old token has no session got the same
+   * fresh guest, round the suspension.
+   *
+   * So: an ended session says so, and the phone clears itself as it does for
+   * a sign-out from elsewhere; anything else is "try later", and the phone
+   * keeps the token it has, which is right whenever the database recovers.
+   */
+  if (await presentedCredential()) {
+    if (await presentedSignedOut()) {
+      return NextResponse.json({ error: 'signed_out' }, { status: 401 });
+    }
+    return NextResponse.json({ error: 'unavailable' }, { status: 503 });
   }
 
   // New identities are limited per source. See `GUEST_SESSION_LIMIT`.

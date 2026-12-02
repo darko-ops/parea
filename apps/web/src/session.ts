@@ -49,6 +49,20 @@ async function bearerCredential(): Promise<ActorCredential | null> {
   return decodeCredential(header.slice(7).trim());
 }
 
+/**
+ * The credential this request carries, signature checked and nothing else.
+ *
+ * Not who is asking: a revoked session, a suspended person or a database that
+ * did not answer all decode here and resolve to nobody in `currentCredential`.
+ * What this says is that the caller *has* an identity, which is the thing a
+ * route about to hand out a new one has to know first. The cookie outranks the
+ * bearer token, as everywhere.
+ */
+export async function presentedCredential(): Promise<ActorCredential | null> {
+  const jar = await cookies();
+  return decodeCredential(jar.get(ACTOR_COOKIE)?.value) ?? (await bearerCredential());
+}
+
 /** Who is asking, and which of their devices is asking. */
 export type CurrentCredential = { actorId: string; sessionId: string | null };
 
@@ -78,8 +92,7 @@ export type CurrentCredential = { actorId: string; sessionId: string | null };
  * deployment that cannot answer this question cannot draw the page either.
  */
 export async function currentCredential(): Promise<CurrentCredential | null> {
-  const jar = await cookies();
-  const presented = decodeCredential(jar.get(ACTOR_COOKIE)?.value) ?? (await bearerCredential());
+  const presented = await presentedCredential();
   if (!presented) return null;
 
   const db = getDb();
@@ -140,8 +153,7 @@ export async function currentCredential(): Promise<CurrentCredential | null> {
  * database blinked would empty the phone for nothing.
  */
 export async function presentedSignedOut(): Promise<boolean> {
-  const jar = await cookies();
-  const presented = decodeCredential(jar.get(ACTOR_COOKIE)?.value) ?? (await bearerCredential());
+  const presented = await presentedCredential();
   if (!presented?.sessionId) return false;
   try {
     return (await resolveSession(getDb(), presented.sessionId)) === null;
