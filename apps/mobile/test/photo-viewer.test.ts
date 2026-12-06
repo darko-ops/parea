@@ -39,7 +39,11 @@ describe('the picture', () => {
      */
     expect(GESTURE).toMatch(/contentFit="contain"/);
     expect(GESTURE).toMatch(/root: \{ flex: 1, backgroundColor: '#000' \}/);
-    expect(GESTURE).toMatch(/source=\{\{ uri: photo\.full \}\}/);
+    expect(GESTURE).toMatch(/source=\{cachedSource\(shown\)\}/);
+    // And the smaller size already on the phone stands in while it loads,
+    // fitted the same way, so the glass is never black for the download.
+    expect(GESTURE).toMatch(/placeholder=\{shown === standIn \? undefined : cachedSource\(standIn\)\}/);
+    expect(GESTURE).toMatch(/placeholderContentFit="contain"/);
   });
 
   it('is a screen rather than a card with buttons under it', () => {

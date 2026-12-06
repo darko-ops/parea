@@ -48,6 +48,7 @@ import {
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 
 import type { Api, FeedPhoto, Message } from './api';
+import { cachedSource } from './imageCache';
 import { blockAuthor } from './block';
 import { Glyph, LIKED } from './Glyph';
 import type { GroupTheme } from './Groups';
@@ -252,15 +253,40 @@ function Page({
    * spring is only the picture catching up.
    */
   const magnified = useRef(false);
+  /*
+   * Whether this page has been zoomed into, and so wants the 2560.
+   *
+   * At fit, a phone screen is about 1290 pixels across and the 1280 `grid`
+   * fills it; the 2560 is four times the bytes and only shows its detail
+   * under a pinch. So a page opens on the 1280 and asks for the 2560 the first
+   * time it is magnified, then keeps it — zooming out does not throw away the
+   * sharper picture it already has.
+   */
+  const [sharp, setSharp] = useState(false);
   const magnify = useCallback(
     (next: boolean) => {
       // Told on a change only: the pinch sets this on every frame.
       if (next === magnified.current) return;
       magnified.current = next;
+      if (next) setSharp(true);
       onZoomed(next);
     },
     [onZoomed],
   );
+
+  /*
+   * What is drawn, and what stands in while it loads.
+   *
+   * The stand-in is the size below, which is usually already on the phone:
+   * the grid drew the 640 to get here, so the photograph is on the glass the
+   * moment it is tapped and sharpens when the 1280 lands, rather than the
+   * screen staying black for the whole download. Zoomed, the 1280 stands in
+   * for the 2560 the same way. `grid` is null before the deriver has been
+   * round, and `full` is then the original, which is all there is.
+   */
+  const fit = photo.grid ?? photo.full;
+  const shown = sharp ? photo.full : fit;
+  const standIn = sharp ? fit : (photo.card ?? photo.src);
 
   /** What the gesture started from, set on the first move of each kind. */
   const from = useRef<{ scale: number; x: number; y: number; span: number } | null>(null);
@@ -514,7 +540,9 @@ function Page({
         {...responder.panHandlers}
       >
         <ExpoImage
-          source={{ uri: photo.full }}
+          source={cachedSource(shown)}
+          placeholder={shown === standIn ? undefined : cachedSource(standIn)}
+          placeholderContentFit="contain"
           style={styles.shot}
           // `contain`, never `cover`: this is the screen where the whole
           // photograph is the point, and cropping it to fill the glass is the
@@ -969,6 +997,18 @@ export function PhotoViewer({
           onSettled(e.nativeEvent.contentOffset.x)
         }
         renderItem={renderPage}
+        /*
+         * Two pages either side, not the default ten.
+         *
+         * Every mounted page loads its picture, so the default window opened
+         * one photograph by starting twenty downloads, and the one that was
+         * tapped shared the connection with all of them. Two either side is
+         * enough to swipe into a page that is already loading; one at a time
+         * keeps the tapped photograph first.
+         */
+        windowSize={5}
+        initialNumToRender={1}
+        maxToRenderPerBatch={1}
       />
 
       {/*

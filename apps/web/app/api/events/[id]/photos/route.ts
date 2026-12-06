@@ -39,6 +39,15 @@ export async function GET(
 ) {
   const { id } = await params;
   const url = new URL(request.url);
+  /*
+   * The native app says so, and is sent only the image URLs it draws.
+   *
+   * Asked for rather than inferred from fetch-metadata headers: the web page
+   * reads this same route, and a browser that sends no metadata (Safari before
+   * 16.4) would otherwise lose its `srcset` and draw soft tiles. A build that
+   * does not ask gets everything, as it always has.
+   */
+  const forApp = url.searchParams.get('for') === 'app';
 
   const db = getDb();
   const event = await findEventById(db, id);
@@ -371,12 +380,21 @@ export async function GET(
        * photograph still mid-ingest, which has no derivatives to choose
        * between.
        */
-      srcSet: await imageSrcSet(photo, event.capEpoch, 'jpeg', hasCard.has(photo.id)),
-      srcSetAvif: await imageSrcSet(photo, event.capEpoch, 'avif', hasCard.has(photo.id)),
-      // The same thumbnail in every encoding that exists, best first, so the
-      // browser can take the AVIF if it can decode one (§11). Empty before
-      // ingest, in which case `src` is the original and there is no choice.
-      sources: await imageSources(photo, 'thumb', event.capEpoch),
+      //
+      // Left out for the app, which hands one URL to one image view and has
+      // no `srcset`: these are eight of the thirteen URLs signed per
+      // photograph, and in a large roll they were most of the response.
+      ...(forApp
+        ? {}
+        : {
+            srcSet: await imageSrcSet(photo, event.capEpoch, 'jpeg', hasCard.has(photo.id)),
+            srcSetAvif: await imageSrcSet(photo, event.capEpoch, 'avif', hasCard.has(photo.id)),
+            // The same thumbnail in every encoding that exists, best first, so
+            // the browser can take the AVIF if it can decode one (§11). Empty
+            // before ingest, in which case `src` is the original and there is
+            // no choice.
+            sources: await imageSources(photo, 'thumb', event.capEpoch),
+          }),
       full: await imageSrc(photo, hasDerivatives(photo) ? 'full' : 'orig', event.capEpoch),
       // What the camera produced, untouched apart from the metadata strip.
       // The native client saves these to the camera roll: "everyone gets the

@@ -289,11 +289,16 @@ describe('the two views', () => {
     expect(API).toMatch(/grid: string \| null/);
   });
 
-  it('leaves the one being looked at on the 2560', () => {
-    // The viewer was never the problem and is not re-pointed at a smaller
-    // rendition. It lives in its own file now; the album only opens it.
+  it('opens the one being looked at on the 1280, and the 2560 once zoomed', () => {
+    // At fit a phone shows about 1290 pixels across, so the 2560 was four
+    // times the bytes for detail nobody could see until they pinched — and
+    // the screen stayed black for all of it. It lives in its own file now;
+    // the album only opens it.
     const VIEWER = read('src/PhotoViewer.tsx');
-    expect(VIEWER).toMatch(/source=\{\{ uri: photo\.full \}\}/);
+    expect(VIEWER).toMatch(/const fit = photo\.grid \?\? photo\.full;/);
+    expect(VIEWER).toMatch(/const shown = sharp \? photo\.full : fit;/);
+    expect(VIEWER).toMatch(/if \(next\) setSharp\(true\);/);
+    expect(VIEWER).toMatch(/source=\{cachedSource\(shown\)\}/);
     expect(VIEWER).toMatch(/contentFit="contain"/);
   });
 });

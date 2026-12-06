@@ -36,7 +36,7 @@ describe('the grid', () => {
     // In the order Organize Rolls left them, each one a `RollTile`.
     const SHELF = read('src/Shelf.tsx');
     expect(PROFILE).toMatch(/shelf\.map\(\(event\)/);
-    expect(SHELF).toMatch(/uri: event\.cover\.src/);
+    expect(SHELF).toMatch(/cachedSource\(event\.cover\.src\)/);
     expect(PROFILE).toMatch(/onPress=\{\(\) => onOpen\(event\)\}/);
     // Never a photograph picked out of one: the mosaic is not consulted.
     expect(PROFILE).not.toMatch(/mosaic/);

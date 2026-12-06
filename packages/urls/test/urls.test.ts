@@ -236,3 +236,17 @@ describe('encodings — §11', () => {
     );
   });
 });
+
+describe('the signing key, imported once per secret', () => {
+  it('still signs each secret with its own key', async () => {
+    const at = new Date('2026-07-18T14:03:11Z');
+    // Interleaved, so a cache keyed on anything but the secret would show.
+    const a1 = await signImagePath(SECRET, ref, at);
+    const b = await signImagePath('another-secret', ref, at);
+    const a2 = await signImagePath(SECRET, ref, at);
+    expect(a2).toBe(a1);
+    expect(b).not.toBe(a1);
+    expect((await verifyImageRequest(SECRET, toUrl(a1), at)).ok).toBe(true);
+    expect((await verifyImageRequest(SECRET, toUrl(b), at)).ok).toBe(false);
+  });
+});

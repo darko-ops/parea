@@ -1520,7 +1520,9 @@ export class Api {
 
   feed(eventId: string, linkToken: string): Promise<Feed> {
     return this.call<Feed>(
-      `/api/events/${eventId}/photos?t=${encodeURIComponent(linkToken)}`,
+      // `for=app`: only the image URLs this client draws, not the browser's
+      // `srcset` variants. See the route.
+      `/api/events/${eventId}/photos?t=${encodeURIComponent(linkToken)}&for=app`,
     );
   }
 

@@ -75,6 +75,7 @@
  */
 
 import { Image } from 'expo-image';
+import { cachedSource } from './imageCache';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
@@ -699,7 +700,7 @@ function SentPhoto({
             accessibilityRole="button"
             accessibilityLabel="Close the photo"
           >
-            <Image source={{ uri: photo.full ?? photo.thumb }} style={StyleSheet.absoluteFill} contentFit="contain" transition={120} />
+            <Image source={cachedSource(photo.full ?? photo.thumb)} style={StyleSheet.absoluteFill} contentFit="contain" transition={120} />
           </Pressable>
         </Modal>
       )}
@@ -915,7 +916,7 @@ export function ThreadRow({
                 ]}
               >
                 <Image
-                  source={{ uri: about.src }}
+                  source={cachedSource(about.src)}
                   style={styles.reactedShotImage}
                   contentFit="cover"
                   transition={120}
@@ -1128,7 +1129,7 @@ export function ThreadRow({
                 ]}
               >
                 <Image
-                  source={{ uri: about.src }}
+                  source={cachedSource(about.src)}
                   style={styles.aboutShot}
                   contentFit="cover"
                   transition={120}

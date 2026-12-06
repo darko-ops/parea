@@ -66,6 +66,7 @@ import {
   type Roster,
 } from './src/api';
 import { Glyph, type GlyphName } from './src/Glyph';
+import { cachedSource } from './src/imageCache';
 import { initialOf, lensFor } from './src/lens';
 import { People, Thread } from './src/Thread';
 import { AccountCard, ChatsTab, HomeTab, RoomMark, SearchTab } from './src/Events';
@@ -4785,7 +4786,7 @@ function EventScreen({
           }}
         >
           <ExpoImage
-            source={{ uri: item.card ?? item.src }}
+            source={cachedSource(item.card ?? item.src)}
             style={styles.gridShot}
             contentFit="cover"
             transition={120}

@@ -200,6 +200,50 @@ describe('edge caching — the point of the component', () => {
     expect(reads.length).toBe(1);
   });
 
+  it('stays warm when the hour turns and the URL changes', async () => {
+    // Every URL is re-signed with the next hour's expiry. Keyed on the whole
+    // URL, the cache started cold each hour and the first viewer paid a
+    // storage read for every photo in the roll.
+    makeCache();
+    const { env, reads } = makeEnv(OBJECTS);
+    vi.setSystemTime(new Date('2026-07-18T14:58:00Z'));
+    const before = await signImagePath(SECRET, ref);
+    await (await fetchPath(env, before)).text();
+
+    vi.setSystemTime(new Date('2026-07-18T15:03:00Z'));
+    const after = await signImagePath(SECRET, ref);
+    expect(after).not.toBe(before);
+    const res = await fetchPath(env, after);
+    vi.useRealTimers();
+
+    expect(await res.text()).toBe('thumbnail-bytes');
+    expect(reads.length, 'the new hour must not hit R2').toBe(1);
+  });
+
+  it('answers a cache hit as privately as a miss, and as this request asked', async () => {
+    makeCache();
+    const { env } = makeEnv(OBJECTS);
+    vi.setSystemTime(new Date('2026-07-18T14:59:00Z'));
+    const path = await signImagePath(SECRET, ref);
+    await (await fetchPath(env, path)).text();
+
+    const shown = await fetchPath(env, path);
+    const saved = await fetchPath(env, `${path}&download=1`);
+    const head = await fetchPath(env, path, 'HEAD');
+    vi.useRealTimers();
+
+    expect(shown.headers.get('cache-control')).toMatch(/^private, max-age=\d+$/);
+    // No longer than this URL lives, as on a miss — not the edge's week.
+    const expires = Number(new URL(`https://x${path}`).searchParams.get('e'));
+    const remaining = expires - Math.floor(new Date('2026-07-18T14:59:00Z').getTime() / 1000);
+    expect(Number(/max-age=(\d+)/.exec(shown.headers.get('cache-control')!)![1])).toBeLessThanOrEqual(remaining);
+    expect(shown.headers.get('content-disposition')).toBe('inline');
+    expect(saved.headers.get('content-disposition')).toMatch(/^attachment/);
+    expect(await saved.text()).toBe('thumbnail-bytes');
+    expect(head.status).toBe(200);
+    expect(await head.text()).toBe('');
+  });
+
   it('looks the epoch up once per event, not once per photo', async () => {
     makeCache();
     const { env, reads } = makeEnv({

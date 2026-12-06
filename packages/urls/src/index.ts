@@ -75,7 +75,14 @@ export function hourBucket(now: Date, minTtlSeconds = HOUR_SECONDS): number {
 // Return type inferred rather than annotated `Promise<CryptoKey>`: this
 // package is compiled under both DOM and Node type roots, which each declare
 // `CryptoKey`, and naming it makes the build depend on which one wins.
-async function hmacKey(secret: string) {
+//
+// Imported once per secret and kept. A roll's feed signs several URLs for every
+// photograph, and importing the key afresh for each one was most of what
+// signing cost. The promise is kept rather than the key so concurrent callers
+// share one import; a failed import is dropped so the next call tries again.
+const keys = new Map<string, ReturnType<typeof importHmacKey>>();
+
+function importHmacKey(secret: string) {
   return crypto.subtle.importKey(
     'raw',
     encoder.encode(secret),
@@ -83,6 +90,16 @@ async function hmacKey(secret: string) {
     false,
     ['sign'],
   );
+}
+
+async function hmacKey(secret: string) {
+  let key = keys.get(secret);
+  if (!key) {
+    key = importHmacKey(secret);
+    keys.set(secret, key);
+    key.catch(() => keys.delete(secret));
+  }
+  return key;
 }
 
 function base64url(bytes: ArrayBuffer): string {

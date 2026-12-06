@@ -76,8 +76,22 @@ export default {
      */
     if (await isRevoked(check.ref.eventId, check.ref.hash, env, ctx)) return notFound();
 
-    const hit = await cache.match(request);
-    if (hit) return hit;
+    /*
+     * The cache is keyed on the photo's path alone, not the URL that asked.
+     *
+     * The URL changes every hour by design (its expiry is snapped to the hour)
+     * and keying on all of it started every photo cold at each boundary: the
+     * first viewer of each hour paid a storage read for every image, and a
+     * roll opened at five past was slow again however warm it had been at five
+     * to. Everything that makes a URL valid — signature, expiry, epoch and
+     * revocation — is checked above, on every request, before this; what is
+     * left is bytes addressed by the photo's content hash, which never change
+     * under a path. The download flag is not part of the key either: the bytes
+     * are the same, and the headers are set per request below.
+     */
+    const cacheKey = new Request(`https://image-cache.internal${url.pathname}`);
+    const hit = await cache.match(cacheKey);
+    if (hit) return forThisRequest(hit, request.method, check, url);
 
     const key = objectKeyFor(check.ref);
     let object = await env.BUCKET.get(key);
@@ -138,17 +152,49 @@ export default {
 
     if (standIn) return response;
 
-    // The URL dies at the same moment for every viewer, so the cache entry can
-    // live exactly that long and never serve something whose URL has expired.
+    // Outlives any one URL, which is safe because no URL reaches it without
+    // passing every check above. See the lookup.
     const cacheable = response.clone();
-    cacheable.headers.set('cache-control', `public, max-age=${maxAge(check.expires)}`);
-    ctx.waitUntil(cache.put(request, cacheable));
+    cacheable.headers.set('cache-control', `public, max-age=${EDGE_TTL_SECONDS}`);
+    ctx.waitUntil(cache.put(cacheKey, cacheable));
 
     return response;
   },
 };
 
 const EPOCH_TTL_SECONDS = 60;
+
+/**
+ * How long the edge keeps a photo's bytes. A week: the path is the content
+ * hash, so the bytes cannot go stale, and the edge evicts cold entries sooner
+ * on its own.
+ */
+const EDGE_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+/**
+ * A cached copy, answered as this request's own.
+ *
+ * The cached entry carries the edge's long `public` lifetime, which is the
+ * edge's business and not the viewer's: the viewer is told `private` and no
+ * longer than their URL lives, exactly as on a miss. And shown or saved
+ * according to this request's `download`, not whichever request warmed it.
+ */
+function forThisRequest(
+  hit: Response,
+  method: string,
+  check: { ref: { hash: string }; expires: number },
+  url: URL,
+): Response {
+  const headers = new Headers(hit.headers);
+  headers.set('cache-control', `private, max-age=${maxAge(check.expires)}`);
+  headers.set(
+    'content-disposition',
+    url.searchParams.get('download') === '1'
+      ? attachment(check.ref, headers.get('content-type') ?? 'application/octet-stream')
+      : 'inline',
+  );
+  return new Response(method === 'HEAD' ? null : hit.body, { status: 200, headers });
+}
 
 /**
  * The event's current cap_epoch, edge-cached.

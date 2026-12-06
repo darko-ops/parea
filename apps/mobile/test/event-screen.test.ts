@@ -612,7 +612,7 @@ describe('a comment about one photograph', () => {
   it('shows the photograph it is about', () => {
     expect(THREAD).toMatch(/about\?: \{ id: string; src: string \} \| null;/);
     expect(THREAD).toMatch(/\{about && \(/);
-    expect(THREAD).toMatch(/source=\{\{ uri: about\.src \}\}/);
+    expect(THREAD).toMatch(/source=\{cachedSource\(about\.src\)\}/);
     // Only where there is one. A line written on the board itself has no
     // photograph and must not grow a blank square.
     expect(THREAD).toMatch(/item\.photoId \? \(photoOf\?\.\(item\.photoId\) \?\? null\) : null/);

@@ -153,3 +153,24 @@ describe('the helpers do not queue inside themselves', () => {
     expect(MESSAGES).toMatch(/byMessage\.get\(row\.id\)/);
   });
 });
+
+describe('the app is sent only the image URLs it draws', () => {
+  const APP_API = read('../mobile/src/api.ts');
+
+  it('asks for the lighter feed', () => {
+    expect(APP_API).toMatch(/\/photos\?t=\$\{encodeURIComponent\(linkToken\)\}&for=app/);
+  });
+
+  it('gets no srcset variants, and the browser still does', () => {
+    expect(FEED).toMatch(/const forApp = url\.searchParams\.get\('for'\) === 'app';/);
+    // Every web-only URL is inside the branch the app skips.
+    const skipped = FEED.slice(FEED.indexOf('...(forApp'), FEED.indexOf('full: await imageSrc('));
+    for (const field of ['srcSet:', 'srcSetAvif:', 'sources:']) {
+      expect(skipped, `${field} sent to the app`).toContain(field);
+    }
+    // And what the app draws stays outside it.
+    for (const field of ['src: await', 'card: hasCard', 'grid: hasDerivatives', 'full: await', 'original: await']) {
+      expect(skipped, `${field} withheld from the app`).not.toContain(field);
+    }
+  });
+});

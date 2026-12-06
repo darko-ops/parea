@@ -15,6 +15,7 @@
 
 import { dateLabel } from '@parea/cards';
 import { Image } from 'expo-image';
+import { cachedSource } from './imageCache';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -51,7 +52,7 @@ export function RollTile({ event, t }: { event: EventListing; t: GroupTheme }) {
   return (
     <>
       {event.cover ? (
-        <Image source={{ uri: event.cover.src }} style={styles.tile} contentFit="cover" transition={120} />
+        <Image source={cachedSource(event.cover.src)} style={styles.tile} contentFit="cover" transition={120} />
       ) : (
         /*
           An album with nothing in it yet still belongs on the shelf. Dashed,

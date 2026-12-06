@@ -29,6 +29,7 @@
 import { ago, dateLabel, CARD_FACES, isLive } from '@parea/cards';
 import { BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
+import { cachedSource } from './imageCache';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -611,7 +612,7 @@ function EventCard({
       <View style={[styles.cover, { height: coverHeight(event, width) }]}>
         {event.cover && (
           <Image
-            source={{ uri: event.cover.src }}
+            source={cachedSource(event.cover.src)}
             style={styles.coverShot}
             contentFit="cover"
             transition={120}
@@ -726,7 +727,7 @@ function EventCard({
               accessibilityLabel={`A photograph in ${event.name}`}
             >
               <Image
-                source={{ uri: photo.src }}
+                source={cachedSource(photo.src)}
                 style={[styles.sheetShot, { backgroundColor: t.line }]}
                 contentFit="cover"
                 transition={120}
