@@ -6,9 +6,9 @@
   "scripts": { "test": "vitest run", "typecheck": "tsc --noEmit" },
   "dependencies": { "@parea/core": "*", "@parea/zip": "*", "@parea/urls": "*" },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.4",
-    "@types/node": "^24.10.1",
-    "sharp": "^0.35.4",
+    "@electric-sql/pglite": "^0.6.1",
+    "@types/node": "^24.19.4",
+    "sharp": "^0.35.6",
     "typescript": "^5.9.3",
     "vitest": "^4.1.10"
   }
